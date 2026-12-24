@@ -4,7 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>ArcaneSeal: write a note</title>
+  <title>ArcaneSeal: free self-destructing encrypted notes</title>
+  <meta name="description" content="Send a password or private text in a free, self-destructing note. It is encrypted in your browser, and it can be deleted once it's opened. No account needed.">
+  <link rel="canonical" href="https://arcaneseal.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ArcaneSeal">
+  <meta property="og:title" content="ArcaneSeal: free self-destructing encrypted notes">
+  <meta property="og:description" content="Send a password or private text in a free, self-destructing note. It is encrypted in your browser, and it can be deleted once it's opened. No account needed.">
+  <meta property="og:url" content="https://arcaneseal.com/">
   <link rel="stylesheet" href="/css/style.css">
   <script type="module" src="/js/write.js"></script>
   <script type="module" src="/js/theme.js"></script>
@@ -34,10 +41,10 @@
             <fieldset id="password-section" hidden>
               <legend>Password</legend>
               <p id="password-hint" class="hint">Send it separately from the link.</p>
-              <button id="suggest-words" type="button" class="secondary" aria-describedby="password-hint">Suggest four words</button>
+              <button id="suggest-words" type="button" class="secondary" aria-describedby="password-hint words-strength">Suggest four words</button>
               <p id="words-strength" class="hint">Four suggested words would take one top graphics card about 3,000 years to guess on average, even with the link and a copy of our database. A common password could take seconds or minutes.</p>
               <label for="password">Password (at least 8 characters, not counting spaces and hyphens)</label>
-              <input id="password" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="password-hint password-error" />
+              <input id="password" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="password-hint words-strength password-error" />
               <p id="password-error" class="error" role="alert" hidden></p>
             </fieldset>
           </div>
@@ -59,7 +66,7 @@
           <div class="send">
             <p id="encryption-claim">Without the link, cracking this note would take far longer than the age of the universe.</p>
             <p id="link-warning">Anyone who gets the link first can open the note, unless you add a password. Send the password separately from the link.</p>
-            <p id="strength-link"><a href="/privacy#encryption-strength" target="_blank" rel="noopener">How strong is the encryption?</a></p>
+            <p id="strength-link"><a href="/encryption#encryption-strength" target="_blank" rel="noopener">How strong is the encryption?</a></p>
             <button id="create-link" type="submit" class="primary"><span class="plaque"></span><span class="rule"></span><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4"/><path class="mark-solid" d="M12 3.86L16.94 19.25L15.75 18.59L14.57 19.25L11.57 9.93L8.58 19.25L7.82 18.82L7.06 19.25ZM11.57 13.17L11.9 15.13L12.86 15.45L11.9 15.77L11.57 17.73L11.25 15.77L10.29 15.45L11.25 15.13Z"/></svg><span>Seal note</span><span class="rule"></span></button>
             <p class="after-button">You'll get a link to send.</p>
           </div>
@@ -88,7 +95,8 @@
       </div>
     </form>
     <p class="promo">Hourmancer: automatic scheduling you can commit to. <a href="https://hourmancer.ai/?utm_source=arcaneseal&amp;utm_medium=text-line&amp;utm_campaign=launch" target="_blank" rel="noopener">Join the waitlist</a>.</p>
-    <p class="privacy"><a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
+    <p class="site-links"><a href="/encryption" target="_blank" rel="noopener">Encryption</a> <a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
+    <p class="made"><a href="https://www.justblackmagic.com/projects" target="_blank" rel="noopener">A Black Magic project</a></p>
   </main>
 </body>
 </html>

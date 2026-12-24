@@ -6,10 +6,12 @@ This is the browser code of [arcaneseal.com](https://arcaneseal.com), a site for
 
 - `public/index.html`: the write page, served at `/`.
 - `public/n.html`: the read page, served at `/n`.
+- `public/encryption.html`: how the encryption works, served at `/encryption`.
 - `public/privacy.html`: the privacy page, served at `/privacy`.
 - `public/js/`: the pages' scripts. `note-crypto.js` holds the link, key, proof and note encryption code.
 - `public/css/`: the pages' style sheet.
 - `public/fonts/` and `public/img/`: the fonts and line drawings the style sheet uses.
+- `public/robots.txt` and `public/sitemap.xml`: for search engines.
 - `public/_headers`: the response headers Cloudflare adds to the pages, including the content security policy. Cloudflare reads this file and does not serve it.
 - `SHA256SUMS`: the SHA-256 of every file under `public/`.
 
@@ -27,7 +29,7 @@ shasum -a 256 -c SHA256SUMS
 
 (`sha256sum -c SHA256SUMS` works too.) Each file should print `OK`.
 
-To check a file against the live site, hash what the site serves and compare it with the file's line in `SHA256SUMS`. `index.html` is served at `/`, `n.html` at `/n` and `privacy.html` at `/privacy`; every other file is served at its path under `public/`:
+To check a file against the live site, hash what the site serves and compare it with the file's line in `SHA256SUMS`. `index.html` is served at `/`, `n.html` at `/n`, `encryption.html` at `/encryption` and `privacy.html` at `/privacy`; every other file is served at its path under `public/`:
 
 ```sh
 curl -s https://arcaneseal.com/ | shasum -a 256

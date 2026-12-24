@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>How ArcaneSeal encrypts your notes: free, end-to-end encrypted</title>
+  <meta name="description" content="ArcaneSeal is a free way to send a password or private text in a self-destructing note. AES-256 encryption runs in your browser, and the key never reaches our server.">
+  <link rel="canonical" href="https://arcaneseal.com/encryption">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ArcaneSeal">
+  <meta property="og:title" content="How ArcaneSeal encrypts your notes: free, end-to-end encrypted">
+  <meta property="og:description" content="ArcaneSeal is a free way to send a password or private text in a self-destructing note. AES-256 encryption runs in your browser, and the key never reaches our server.">
+  <meta property="og:url" content="https://arcaneseal.com/encryption">
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/encryption.js"></script>
+</head>
+<body class="page-text page-encryption">
+  <main>
+    <p class="brand"><a href="/"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4"/><path class="mark-solid" d="M12 3.86L16.94 19.25L15.75 18.59L14.57 19.25L11.57 9.93L8.58 19.25L7.82 18.82L7.06 19.25ZM11.57 13.17L11.9 15.13L12.86 15.45L11.9 15.77L11.57 17.73L11.25 15.77L10.29 15.45L11.25 15.13Z"/></svg><span>ArcaneSeal</span></a></p>
+    <div class="opening">
+      <h1>End-to-end encrypted notes that we can't read</h1>
+      <p>ArcaneSeal is a free way to send a password, an API key or any private text in a self-destructing note. Your browser encrypts the note with AES-256 before it is sent. The key stays in the link you share, and it never reaches our server.</p>
+      <a class="plaque-link" href="/"><span class="plaque"></span><span class="rule"></span><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4"/><path class="mark-solid" d="M12 3.86L16.94 19.25L15.75 18.59L14.57 19.25L11.57 9.93L8.58 19.25L7.82 18.82L7.06 19.25ZM11.57 13.17L11.9 15.13L12.86 15.45L11.9 15.77L11.57 17.73L11.25 15.77L10.29 15.45L11.25 15.13Z"/></svg><span>Create a note</span><span class="rule"></span></a>
+      <svg id="demo-seal" class="seal" aria-hidden="true"></svg>
+    </div>
+
+    <section id="demo" class="demo" hidden>
+      <div class="demo-write panel">
+        <h2><label for="demo-text">Type something and watch it get encrypted</label></h2>
+        <textarea id="demo-text" rows="4" maxlength="280" autocomplete="off" spellcheck="false" aria-describedby="demo-hint">The gate code is 4417. Come in through the garden.</textarea>
+        <p id="demo-hint" class="hint">This box uses the same code as the write page, and it sends nothing. Every change gets a new key and a new seal.</p>
+      </div>
+      <dl class="demo-out">
+        <div>
+          <dt>What we would store</dt>
+          <dd id="demo-note" class="cipher"></dd>
+        </div>
+        <div>
+          <dt>The key, which only the link would hold</dt>
+          <dd id="demo-key" class="cipher keyed"></dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="ruled">
+      <h2>How it works</h2>
+      <ol class="prose steps">
+        <li><h3>Your browser makes a key</h3><p>It picks 256 random bits with its own cryptographic random number generator. Every note gets a new key.</p></li>
+        <li><h3>It encrypts the note on your device</h3><p>The cipher is AES-256-GCM, which also detects tampering: if anyone changes the encrypted note, it no longer decrypts.</p></li>
+        <li><h3>We store the encrypted note without its key</h3><p>The key goes into the link, after the #. Browsers do not send that part of an address to the server, so we never receive it.</p></li>
+        <li><h3>The link opens the note, and the note is deleted</h3><p>The reader's browser proves to our server that it has the key, without sending the key. The server hands over the encrypted note and deletes it in the same step, unless the sender chose to keep it until it expires. The reader's browser then decrypts it.</p></li>
+      </ol>
+    </section>
+
+    <section class="ruled wide">
+      <h2>What is in a link</h2>
+      <div class="prose">
+        <p>Your browser does not send anything after the # when it loads the page. When someone presses "Reveal note", the page sends the note's ID and a proof that it has the key, never the key itself. This is an example link, taken apart.</p>
+        <p class="cipher whole">https://arcaneseal.com/n#n.586xvT0yUgB1kMPJcezzBg.<b>4Nbx5lZVQE_HScuARYCGPjcs-W_Q6M3Tl6OLBZ7FcDA</b>.o.myltajk0.28b7bf29</p>
+        <table>
+          <thead><tr><th scope="col">Part</th><th scope="col">What it is</th><th scope="col">Do we receive it?</th></tr></thead>
+          <tbody>
+            <tr><th scope="row" class="cipher">arcaneseal.com/n</th><td>The page that opens notes</td><td>Yes, when the page loads</td></tr>
+            <tr><th scope="row" class="cipher">n</th><td>Whether the note has a password: <span class="cipher">n</span> for no, <span class="cipher">p</span> for yes</td><td>No</td></tr>
+            <tr><th scope="row" class="cipher">586xvT0yUgB1kMPJcezzBg</th><td>The note's random ID</td><td>Yes, when the note is created and when someone presses "Reveal note"</td></tr>
+            <tr class="secret"><th scope="row" class="cipher">4Nbx5lZVQE_HScuARYCGPjcs-W_Q6M3Tl6OLBZ7FcDA</th><td>The 256-bit key</td><td>Never</td></tr>
+            <tr><th scope="row" class="cipher">o</th><td>Whether the note is deleted once it's opened (<span class="cipher">o</span>) or kept until it expires (<span class="cipher">k</span>)</td><td>When the note is created, never from the link</td></tr>
+            <tr><th scope="row" class="cipher">myltajk0</th><td>When the note expires, so the page can say so</td><td>Not from the link, because our server sets it</td></tr>
+            <tr><th scope="row" class="cipher">28b7bf29</th><td>A checksum that catches a link that was cut short or changed</td><td>No</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ruled wide">
+      <h2 id="encryption-strength">How strong the encryption is</h2>
+      <div class="prose">
+        <h3>Without the link</h3>
+        <p>Our server hands over an encrypted note only to a browser that proves it has the key from the link, and the password if there is one. Ten wrong tries delete the note. If someone stole a copy of our database, they would have the encrypted note but not the key. At a billion trillion guesses a second, finding the key would take, on average, a number of years with 49 digits. The universe is about 14 billion years old, a number with 11 digits.</p>
+        <dl class="years">
+          <div><dt>Average years to find the key, at a billion trillion guesses a second</dt><dd id="key-years">1,<wbr>800,<wbr>000,<wbr>000,<wbr>000,<wbr>000,<wbr>000,<wbr>000,<wbr>000,<wbr>000,<wbr>000,<wbr>000,<wbr>000,<wbr>000,<wbr>000,<wbr>000,<wbr>000</dd></div>
+          <div><dt>Years since the universe began</dt><dd>14,000,000,000</dd></div>
+        </dl>
+        <h3>With the link but not the password</h3>
+        <p>Someone gets ten tries before the note is deleted. If they also had a copy of our database, they could keep guessing. One top graphics card would need about 3,000 years on average to guess four suggested words, and a thousand cards would need about 3 years. A common password could take seconds or minutes.</p>
+        <h3>With the link to a note that has no password</h3>
+        <p>Anyone who has the link can open it, so add a password if someone else might see the link. If the note is deleted once it's opened, only the first person to use the link can open it.</p>
+      </div>
+    </section>
+
+    <section class="ruled">
+      <h2>What this does not protect against</h2>
+      <ul class="prose marked">
+        <li>A note without a password can be opened by the first person to use the link. If you chose to keep that note until it expires, anyone with the link can open it until then, and nothing tells you that they did.</li>
+        <li>Anyone with the link can also destroy a note that has a password by trying ten wrong ones.</li>
+        <li>Your browser's history, or the app you send the link with, may keep a copy of the link.</li>
+        <li>Deleting a note removes it from our live database. Our database provider, Cloudflare, keeps recovery copies for up to 30 days. Someone with one of those copies and the link, and the password if there is one, could still decrypt the note.</li>
+        <li>If someone changed the code this site serves, the changed code could read your note.</li>
+      </ul>
+    </section>
+
+    <section class="ruled wide">
+      <h2>Read the code yourself</h2>
+      <div class="prose">
+        <p>All the code that runs in your browser is <a href="https://github.com/devondragon/arcaneseal-public" target="_blank" rel="noopener">public on GitHub</a>, under the MIT license except for the word list. The encryption is in one file, <a href="https://github.com/devondragon/arcaneseal-public/blob/main/public/js/note-crypto.js" target="_blank" rel="noopener">note-crypto.js</a>, and uses only the Web Crypto functions built into your browser.</p>
+        <p>The site serves those files as they are, with no build step, so you can compare a file from the live site with the published one. Hash the live file and compare the result with its line in <a href="https://github.com/devondragon/arcaneseal-public/blob/main/SHA256SUMS" target="_blank" rel="noopener">SHA256SUMS</a>:</p>
+        <pre class="cipher" tabindex="0" aria-label="Command to check a file"><code>curl -s https://arcaneseal.com/js/note-crypto.js | shasum -a 256</code></pre>
+        <p>Our server's code is not public. The browser code shows everything the page sends, and so does the network panel of your browser's developer tools.</p>
+        <table class="spec">
+          <tbody>
+            <tr><th scope="row">Encryption</th><td>AES-256-GCM, with a new random 96-bit IV for each note</td></tr>
+            <tr><th scope="row">Link key</th><td>256 random bits from <span class="cipher">crypto.getRandomValues</span></td></tr>
+            <tr><th scope="row">Key derivation</th><td>HKDF-SHA-256, which gives one key for encrypting and a separate proof for opening</td></tr>
+            <tr><th scope="row">Password</th><td>PBKDF2-SHA-256 with 600,000 rounds, the count <a href="https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2" target="_blank" rel="noopener">OWASP recommends</a>, mixed with the link key</td></tr>
+            <tr><th scope="row">What we check</th><td>A SHA-256 hash of the proof, which can't be turned back into the proof or the key</td></tr>
+            <tr><th scope="row">Encryption libraries</th><td>None</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="ruled">
+      <h2>Questions and answers</h2>
+      <div class="prose faq">
+        <h3>Is ArcaneSeal free?</h3>
+        <p>Yes. ArcaneSeal is free to use, with no account, no sign-up and no ads. One line of text at the end of each page links to Hourmancer, another product from Black Magic Consulting.</p>
+        <h3>What is a self-destructing note?</h3>
+        <p>It is a message that is deleted after it is read. An ArcaneSeal note can be opened once, and the server deletes it as it hands it over. If nobody opens it, it expires after 1 hour, 1 day or 7 days, whichever you choose. You can also keep a note until it expires, so that several people can read it.</p>
+        <h3>How do I send a password securely?</h3>
+        <p>Paste the password into a note, seal it, and send the link by email or chat. Once the note is opened, it is deleted and the link left in the conversation no longer opens anything, unless you chose to keep the note until it expires. For more protection, turn on "Require a password" and tell the other person that password another way, such as by phone.</p>
+        <h3>Is ArcaneSeal end-to-end encrypted?</h3>
+        <p>Yes. The note is encrypted in the sender's browser and decrypted in the reader's browser, and the key never reaches our server. Other services call this client-side or zero-knowledge encryption.</p>
+        <h3>Can ArcaneSeal read my notes?</h3>
+        <p>No. We store the encrypted note and never receive its key, so we have nothing that would decrypt it. Changing the code this site serves would be the way around that, which is why the browser code is public and can be checked.</p>
+        <h3>What if someone else opens the link first?</h3>
+        <p>If the note has no password, they can read it. The person you sent it to then finds that it is gone, so change whatever was in it. If you chose to keep the note until it expires, nothing shows that someone else opened it. A password stops someone who has only the link from reading the note, unless they guess it in ten tries.</p>
+        <h3>Can you recover a lost or deleted note?</h3>
+        <p>No. The key is only in the link, so without the link nobody can decrypt the note, including us. Once a note is deleted, its link no longer opens it.</p>
+        <h3>Do I or the other person need an app or an account?</h3>
+        <p>No. Both of you need only a current web browser, on a phone or a computer.</p>
+        <h3>Can I send files?</h3>
+        <p>No. Notes are plain text, up to 10,000 characters. That is enough for a password, an API key, recovery codes or a long letter.</p>
+        <h3>Is AES-256 safe from quantum computers?</h3>
+        <p>The US standards agency NIST <a href="https://csrc.nist.gov/projects/post-quantum-cryptography/faqs" target="_blank" rel="noopener">expects AES-256 to stay safe</a> for a very long time, even if quantum computers turn out to be cheaper than expected. The note's encryption uses no public-key cryptography, the kind that quantum computers threaten most.</p>
+      </div>
+    </section>
+
+    <div class="closing">
+      <p>ArcaneSeal is free, and you don't need an account.</p>
+      <a class="plaque-link" href="/"><span class="plaque"></span><span class="rule"></span><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4"/><path class="mark-solid" d="M12 3.86L16.94 19.25L15.75 18.59L14.57 19.25L11.57 9.93L8.58 19.25L7.82 18.82L7.06 19.25ZM11.57 13.17L11.9 15.13L12.86 15.45L11.9 15.77L11.57 17.73L11.25 15.77L10.29 15.45L11.25 15.13Z"/></svg><span>Create a note</span><span class="rule"></span></a>
+    </div>
+    <p class="promo">Hourmancer: automatic scheduling you can commit to. <a href="https://hourmancer.ai/?utm_source=arcaneseal&amp;utm_medium=text-line&amp;utm_campaign=launch" target="_blank" rel="noopener">Join the waitlist</a>.</p>
+    <p class="site-links"><a href="/encryption" aria-current="page">Encryption</a> <a href="/privacy">Privacy</a></p>
+    <p class="made"><a href="https://www.justblackmagic.com/projects" target="_blank" rel="noopener">A Black Magic project</a></p>
+  </main>
+</body>
+</html>

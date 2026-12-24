@@ -5,39 +5,81 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <title>ArcaneSeal: privacy</title>
+  <meta name="description" content="What ArcaneSeal receives, what it stores and for how long. No accounts, cookies, analytics or ads, and no IP addresses stored.">
+  <link rel="canonical" href="https://arcaneseal.com/privacy">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ArcaneSeal">
+  <meta property="og:title" content="ArcaneSeal: privacy">
+  <meta property="og:description" content="What ArcaneSeal receives, what it stores and for how long. No accounts, cookies, analytics or ads, and no IP addresses stored.">
+  <meta property="og:url" content="https://arcaneseal.com/privacy">
   <link rel="stylesheet" href="/css/style.css">
 </head>
-<body class="page-privacy">
+<body class="page-text">
   <main>
     <p class="brand"><a href="/"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4"/><path class="mark-solid" d="M12 3.86L16.94 19.25L15.75 18.59L14.57 19.25L11.57 9.93L8.58 19.25L7.82 18.82L7.06 19.25ZM11.57 13.17L11.9 15.13L12.86 15.45L11.9 15.77L11.57 17.73L11.25 15.77L10.29 15.45L11.25 15.13Z"/></svg><span>ArcaneSeal</span></a></p>
-    <h1>Privacy</h1>
-    <p>ArcaneSeal is run by Black Magic Consulting, LLC. This page says what we receive, what we keep and for how long.</p>
+    <div class="opening">
+      <h1>Privacy</h1>
+      <p>ArcaneSeal is run by Black Magic Consulting, LLC. This page says what we receive, what we keep and for how long.</p>
+      <svg class="mark emblem" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4"/><path class="mark-solid" d="M12 3.86L16.94 19.25L15.75 18.59L14.57 19.25L11.57 9.93L8.58 19.25L7.82 18.82L7.06 19.25ZM11.57 13.17L11.9 15.13L12.86 15.45L11.9 15.77L11.57 17.73L11.25 15.77L10.29 15.45L11.25 15.13Z"/></svg>
+    </div>
 
-    <h2>What we never receive</h2>
-    <p>Your note is encrypted in your browser before it is sent. The key is the part of the link after the #, and browsers do not send that part to us. We never receive the key, your password or the text of your note.</p>
+    <section class="ruled">
+      <h2>What we never receive</h2>
+      <div class="prose">
+        <p>Your note is encrypted in your browser before it is sent. The key is the part of the link after the #, and browsers do not send that part to us. We never receive the key, your password or the text of your note.</p>
+        <p><a href="/encryption">How the encryption works</a> also covers how strong it is and what it does not protect against.</p>
+      </div>
+    </section>
 
-    <h2>What we store</h2>
-    <p>For each note we store a random ID, the encrypted note, a one-way hash that lets us check the link and password, the number of tries, the time the note expires and whether it is deleted once it's opened. We also keep daily totals of notes created, opened, expired, and deleted after ten wrong tries. A note that can be opened many times is counted each time it is opened. The totals say nothing about any single note or person.</p>
+    <section class="ruled">
+      <h2>What we store</h2>
+      <div class="prose">
+        <p>For each note we store:</p>
+        <ul class="marked">
+          <li>a random ID</li>
+          <li>the encrypted note</li>
+          <li>a one-way hash that lets us check the link and password</li>
+          <li>the number of tries</li>
+          <li>the time the note expires</li>
+          <li>whether it is deleted once it's opened</li>
+        </ul>
+        <p>We also keep daily totals of notes created, opened, expired, and deleted after ten wrong tries. A note that can be opened many times is counted each time it is opened. The totals say nothing about any single note or person.</p>
+      </div>
+    </section>
 
-    <h2>How long we keep it</h2>
-    <p>The sender chooses whether a note expires after 1 hour, 1 day or 7 days, and whether it is deleted once it's opened or kept until it expires. We delete a note from our live database after ten wrong tries or once it expires, whichever comes first. Unless the sender chose to keep it, we also delete it when it is opened. An expired note can no longer be opened, and an hourly cleanup removes it. Whatever the sender chose, our database provider, Cloudflare, keeps recovery copies for up to 30 days. Those copies hold the encrypted note and never the key.</p>
+    <section class="ruled">
+      <h2>How long we keep it</h2>
+      <div class="prose">
+        <p>The sender chooses whether a note expires after 1 hour, 1 day or 7 days, and whether it is deleted once it's opened or kept until it expires.</p>
+        <p>We delete a note from our live database after ten wrong tries or once it expires, whichever comes first. Unless the sender chose to keep it, we also delete it when it is opened. An expired note can no longer be opened, and an hourly cleanup removes it.</p>
+        <p>Whatever the sender chose, our database provider, Cloudflare, keeps recovery copies for up to 30 days. Those copies hold the encrypted note and never the key.</p>
+      </div>
+    </section>
 
-    <h2>IP addresses and logs</h2>
-    <p>Cloudflare hosts this site and handles every request, so it sees your IP address. We use the address only to limit how many requests one visitor can make in a minute. We do not store it, and our logs hold no IP addresses or note IDs.</p>
+    <section class="ruled">
+      <h2>IP addresses and logs</h2>
+      <div class="prose">
+        <p>Cloudflare hosts this site and handles every request, so it sees your IP address. We use the address only to limit how many requests one visitor can make in a minute. We do not store it, and our logs hold no IP addresses or note IDs.</p>
+      </div>
+    </section>
 
-    <h2>Cookies, ads and tracking</h2>
-    <p>We set no cookies and use no analytics, ads or outside scripts. The line about Hourmancer is a plain link. If you follow it, Hourmancer can tell that you came from ArcaneSeal.</p>
+    <section class="ruled">
+      <h2>Cookies, ads and tracking</h2>
+      <div class="prose">
+        <p>We set no cookies and use no analytics, ads or outside scripts. The lines about Hourmancer and Black Magic are plain links. If you follow the Hourmancer link, Hourmancer can tell that you came from ArcaneSeal. The Black Magic link says nothing about where you came from.</p>
+      </div>
+    </section>
 
-    <h2 id="encryption-strength">How strong the encryption is</h2>
-    <p>Without the link: our server hands over an encrypted note only to a browser that proves it has the key from the link, and the password if there is one. Ten wrong tries delete the note. If someone stole a copy of our database, they would have the encrypted note but not the key. At a billion trillion guesses a second, finding the key would take, on average, a number of years with 49 digits. The universe is about 14 billion years old, a number with 11 digits.</p>
-    <p>With the link but not the password: someone gets ten tries before the note is deleted. If they also had a copy of our database, they could keep guessing. One top graphics card would need about 3,000 years on average to guess four suggested words, and a thousand cards would need about 3 years. A common password could take seconds or minutes.</p>
-    <p>With the link to a note that has no password: anyone who has the link can open it, so add a password if someone else might see the link. If the note is deleted once it's opened, only the first person to use the link can open it.</p>
+    <section class="ruled">
+      <h2>Contact</h2>
+      <div class="prose">
+        <p>Write to <a href="mailto:contact@arcaneseal.com">contact@arcaneseal.com</a> with questions about this page. If you write to us, we receive your email address and your message.</p>
+      </div>
+    </section>
 
-    <h2>What this does not protect against</h2>
-    <p>A note without a password can be opened by the first person to use the link. If you chose to keep that note until it expires, anyone with the link can open it until then, and nothing tells you that they did. Anyone with the link can also destroy a note that has a password by trying ten wrong ones. Your browser's history, or the app you send the link with, may keep a copy of the link. If someone changed the code this site serves, the changed code could read your note.</p>
-
-    <h2>Contact</h2>
-    <p>Write to <a href="mailto:contact@arcaneseal.com">contact@arcaneseal.com</a> with questions about this page. If you write to us, we receive your email address and your message.</p>
+    <p class="promo">Hourmancer: automatic scheduling you can commit to. <a href="https://hourmancer.ai/?utm_source=arcaneseal&amp;utm_medium=text-line&amp;utm_campaign=launch" target="_blank" rel="noopener">Join the waitlist</a>.</p>
+    <p class="site-links"><a href="/encryption">Encryption</a> <a href="/privacy" aria-current="page">Privacy</a></p>
+    <p class="made"><a href="https://www.justblackmagic.com/projects" target="_blank" rel="noopener">A Black Magic project</a></p>
   </main>
 </body>
 </html>
