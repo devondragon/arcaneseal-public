@@ -109,6 +109,7 @@ textarea {
 
 button,
 [role='switch'],
+.choices label,
 .setting > label {
   cursor: pointer;
 }
@@ -354,8 +355,34 @@ fieldset {
   font: 500 1.25rem/1.3 var(--serif);
 }
 
-.setting > fieldset {
+/* A legend takes no part in its fieldset's grid. Safari also keeps a floated
+   one at the top edge, over the rule, so it is placed next to the icon here and
+   the first row is as high as its one line. */
+#expiry-section {
+  grid-template-rows: 1.625rem auto;
+}
+
+#expiry-section .name {
+  position: absolute;
+  top: 1rem;
+  left: calc(24px + 0.9rem);
+}
+
+#expiry-section .icon {
+  grid-area: 1 / 1;
+}
+
+.setting > .hint,
+.setting > fieldset,
+.choices {
   grid-column: 1 / -1;
+}
+
+/* Out of the grid while it has no text, so it leaves no gap under the switch.
+   It is not hidden, because screen readers may not announce text put into an
+   element that was hidden until then. */
+#keep-hint:empty {
+  position: absolute;
 }
 
 .hint {
@@ -398,6 +425,62 @@ fieldset {
 [role='switch']:checked::before {
   left: calc(100% - 1.3rem);
   background: var(--on-action);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--field);
+}
+
+.choices label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.85rem;
+}
+
+.choices label + label {
+  border-left: 1px solid var(--hair);
+}
+
+.choices input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choices span::before {
+  content: '';
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.65rem;
+  border: 1px solid var(--line);
+  rotate: 45deg;
+}
+
+.choices label:has(:checked) {
+  background: var(--chosen);
+  box-shadow: inset 0 0 0 1px var(--action);
+  font-weight: 500;
+}
+
+.choices :checked + span::before {
+  border-color: var(--action);
+  background: var(--action);
+}
+
+.choices label:has(:focus-visible) {
+  outline: 2px solid var(--metal);
+  outline-offset: 3px;
 }
 
 legend {
@@ -722,6 +805,15 @@ button:disabled {
   font-size: 1.125rem;
 }
 
+/* Out of the grid while it has no text, so it leaves no gap above the button. */
+.intro:empty {
+  position: absolute;
+}
+
+.ask:has(> .intro:empty) {
+  margin-top: 1.6rem;
+}
+
 .ask .password {
   width: 100%;
   text-align: left;
@@ -968,16 +1060,26 @@ button:disabled {
   }
 }
 
-/* Windows high contrast replaces background colors, which draw the switch and
-   the two main buttons, so they get the browser's own look there. */
+/* Windows high contrast replaces background colors, which draw the switch, the
+   chosen expiry and the two main buttons, so they get the browser's own look
+   there. */
 @media (forced-colors: active) {
   [role='switch'] {
     appearance: auto;
   }
 
   [role='switch']::before,
+  .choices span::before,
   .plaque {
     display: none;
+  }
+
+  .choices input {
+    position: static;
+    width: auto;
+    height: auto;
+    margin-right: 0.65rem;
+    opacity: 1;
   }
 
   #create-link,

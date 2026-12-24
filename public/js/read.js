@@ -2,11 +2,13 @@
 // page load; opening runs only when the reader clicks "Reveal note". The link is
 // checked in the page on load and whenever the part after `#` changes, so a
 // damaged link is reported (and the button turned off) before any click. Once
-// the note is opened or gone, the key is cleared from the address bar.
+// the note is deleted or gone, the key is cleared from the address bar. A note
+// that the server keeps until it expires leaves the key there, so the same
+// address opens it again.
 
 import { copyOnClick } from './copy.js';
 import { formatDateTime } from './dates.js';
-import { decryptNote, openRequest, parseLink } from './note-crypto.js';
+import { MAX_TIME_MS, decryptNote, openRequest, parseLink } from './note-crypto.js';
 import { checkPassword, passwordFrom } from './password.js';
 import { renderNote } from './render.js';
 
@@ -25,10 +27,17 @@ const SEALED_TITLE = 'A sealed note awaits';
 // The visitor's clock can be wrong, so "Reveal note" still works.
 const EXPIRED_TITLE = 'This note has probably expired';
 
+// Above "Reveal note": what the link says will happen to the note.
+const OPENS_ONCE = 'You can open it only once, and opening it deletes it. Be ready to copy what you need.';
+const OPENS_AGAIN = 'You can open it as many times as you like until it expires.';
+// Under an opened note that the server deleted.
+const NOW_DELETED = 'This note is now deleted. Copy what you need before you close this page.';
+
 // Goes under the title "This link is damaged".
 const DAMAGED = 'Some of it may be missing. Ask the sender to send it again.';
-const GONE =
-  'This note is gone or never existed. It may have been opened already, or it may have expired. Ask the sender for a new one.';
+// The server doesn't say why a note is gone, so this gives every reason.
+export const GONE =
+  'This note is gone or never existed. It may have been opened already, it may have expired, or ten wrong passwords may have deleted it. Ask the sender for a new one.';
 const LAST_TRY = 'Wrong password. That was the last try, so the note is deleted. Ask the sender for a new one.';
 export const NEEDS_PASSWORD = 'This note needs its password.';
 export const PASSWORD_TOO_SHORT =
@@ -72,14 +81,47 @@ function showExpiry(doc, expiresAt) {
   else line.textContent = `Expires ${formatDateTime(expiresAt)}`;
 }
 
+// Shows whether the note can be opened again, going by the link. The page has
+// no answer from the server yet. A kept note that has probably expired gets no
+// text, because "until it expires" would not fit the title.
+function showIntro(doc, { opensOnce, expiresAt }) {
+  const intro = doc.getElementById('intro');
+  if (!intro) return;
+  const again = hasExpired(expiresAt) ? '' : OPENS_AGAIN;
+  const text = opensOnce ? OPENS_ONCE : again;
+  // Screen readers announce the text when another link changes it.
+  if (intro.textContent !== text) intro.textContent = text;
+}
+
+// No note was kept before the site existed, so an earlier time is a mistake.
+const EARLIEST_KEPT_UNTIL = Date.UTC(2026, 0, 1);
+
+// What goes under an opened note, from the server's answer and not from the
+// link, because anyone can edit a link. An answer without `keptUntil` means the
+// server deleted the note. With a `keptUntil` that is not a usable time the
+// note is kept, but the page can't say for how long, so there is no text.
+// `hasPassword` does come from the link, but the note has just opened with it.
+export function afterOpening({ keptUntil }, hasPassword) {
+  if (keptUntil === undefined) return NOW_DELETED;
+  if (!Number.isInteger(keptUntil) || keptUntil < EARLIEST_KEPT_UNTIL || keptUntil > MAX_TIME_MS) return '';
+  const text = `This note stays available until ${formatDateTime(keptUntil)}`;
+  return hasPassword ? `${text}, unless ten wrong passwords delete it first.` : `${text}.`;
+}
+
 // Showing the note, with the text and button that go under it. Called by the
-// open flow once the note is decrypted.
-export function showNote(doc, text) {
+// open flow once the note is decrypted. `after` says what happens to the note
+// now, and is empty when the page can't tell.
+export function showNote(doc, text, after = NOW_DELETED) {
   const container = doc.getElementById('note');
   renderNote(container, text);
   container.hidden = false;
-  const after = doc.getElementById('after-note');
-  if (after) after.hidden = false;
+  const afterText = doc.getElementById('after-text');
+  if (afterText) {
+    afterText.textContent = after;
+    afterText.hidden = after === '';
+  }
+  const afterNote = doc.getElementById('after-note');
+  if (afterNote) afterNote.hidden = false;
 }
 
 function hideNote(doc) {
@@ -98,7 +140,8 @@ function openErrorMessage(status) {
 }
 
 // The request was sent but no readable answer came back, so the note may or
-// may not have been handed over (and so deleted). The key stays in the address.
+// may not have been handed over (and deleted, unless it is kept until it
+// expires). The key stays in the address.
 export const CONNECTION_DROPPED =
   "The connection dropped, so we can't tell whether the note was opened. Try again. If the note is gone, ask the sender for a new one.";
 
@@ -117,31 +160,35 @@ async function sendOpen(body) {
 // when the link needs one, comes from getPassword. A missing password, or one
 // under the 8-character minimum once cleaned, sends nothing, so it uses no try.
 // Resolves to true when the answer means the link is used up: the server
-// deletes a note as it hands it over (`opened`, even if the text then does not
-// decrypt), and on a wrong password with no tries left; `gone` means there is
-// nothing left to open. Resolves to false otherwise.
+// deletes a note as it hands it over (`opened` without `keptUntil`, even if the
+// text then does not decrypt), and on a wrong password with no tries left;
+// `gone` means there is nothing left to open. Resolves to false otherwise, also
+// for `opened` with any `keptUntil`: the server keeps that note, and the link
+// opens it again.
 //
 // The messages belong to the link that was read. If the part after `#` has
 // changed by the time one would be shown, it is not shown, so it does not
 // appear under another link. A decrypted note is still shown, and the page
-// offers the other link only once it is loaded again: the server deleted the
-// note as it handed it over, so this is the only chance to read it.
+// offers the other link only once it is loaded again: unless the note is kept,
+// the server deleted it as it handed it over, so this is the only chance to
+// read it.
 export function openFromLink(doc, { getPassword = () => null, location = globalThis.location } = {}) {
   const status = doc.getElementById('status');
   return async (show) => {
     const hash = location.hash;
-    let expiresAt = null;
+    let parsed = null;
     const say = (text, result = '') => {
       if (location.hash !== hash) return;
       status.textContent = text;
-      showResult(doc, result, expiresAt);
+      showResult(doc, result, parsed?.expiresAt ?? null);
+      // The time in the link may have passed since the page was loaded.
+      if (parsed) showIntro(doc, parsed);
     };
-    const parsed = await parseLink(hash);
+    parsed = await parseLink(hash);
     if (!parsed) {
       say(DAMAGED, 'damaged');
       return false;
     }
-    expiresAt = parsed.expiresAt;
     const password = parsed.hasPassword ? getPassword() || null : null;
     if (parsed.hasPassword && password === null) {
       say(NEEDS_PASSWORD, 'wrong');
@@ -189,15 +236,17 @@ export function openFromLink(doc, { getPassword = () => null, location = globalT
       return triesLeft === 0;
     }
     if (answer?.result === 'opened' && typeof answer.note === 'string') {
+      const deleted = answer.keptUntil === undefined;
       try {
-        show(await decryptNote(answer.note, request.encryptKey));
+        show(await decryptNote(answer.note, request.encryptKey), afterOpening(answer, parsed.hasPassword));
         // The page is about the note now, also when the link has changed.
         status.textContent = '';
         showResult(doc, 'opened');
       } catch {
-        say('This note could not be decrypted.', 'gone');
+        // A kept note is still there, so the page doesn't say there is none.
+        say('This note could not be decrypted.', deleted ? 'gone' : '');
       }
-      return true;
+      return deleted;
     }
     say(openErrorMessage(0));
     return false;
@@ -279,6 +328,7 @@ export function initReadPage(
         // a password. (A link without one never uses the field's text.)
         if (passwordSection) passwordSection.hidden = !(linkOk && parsed.hasPassword);
         showExpiry(doc, linkOk ? parsed.expiresAt : null);
+        if (linkOk) showIntro(doc, parsed);
         if (!linkOk && page?.dataset.result !== 'opened') {
           status.textContent = DAMAGED;
           showResult(doc, 'damaged');
@@ -341,7 +391,7 @@ export function initReadPage(
     const openedHash = currentHash();
     shownHash = openedHash;
     let usedUp = false;
-    pending = Promise.resolve(openNote((text) => showNote(doc, text)))
+    pending = Promise.resolve(openNote((text, after) => showNote(doc, text, after)))
       .then((result) => {
         usedUp = result === true;
       })
@@ -352,6 +402,8 @@ export function initReadPage(
         // alone.
         if (currentHash() !== openedHash) clearPasswordMessage();
         else if (usedUp) clearKey();
+        // The link of a kept note stays, but the password is not needed any more.
+        else if (page?.dataset.result === 'opened' && passwordField) passwordField.value = '';
         // The link may have been damaged while the request ran; its message
         // wins over the request's result, but not over an opened note.
         if (!linkOk && page?.dataset.result !== 'opened') {
@@ -374,7 +426,13 @@ export function initReadPage(
 
   if (location) {
     checkLink();
-    win?.addEventListener?.('hashchange', checkLink);
+    win?.addEventListener?.('hashchange', () => {
+      // From now on screen readers announce a changed text about how often the
+      // note can be opened. On page load they read it with the page.
+      const intro = doc.getElementById('intro');
+      if (intro) intro.ariaLive = 'polite';
+      checkLink();
+    });
   }
   return { settled: () => pending, checked: () => checking };
 }

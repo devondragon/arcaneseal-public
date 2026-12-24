@@ -3,8 +3,9 @@
 // encryption library is used.
 //
 // The link key and the password never leave the browser. The server receives
-// only the note ID, the encrypted note and a hash of the opening proof when a
-// note is created, and the note ID and the proof when it is opened.
+// only the note ID, the encrypted note, a hash of the opening proof, the chosen
+// lifetime and whether to keep the note until it expires when a note is
+// created, and the note ID and the proof when it is opened.
 //
 // Link format: `p` (password) or `n` (no password), a random 16-byte ID, a
 // random 32-byte key, `o` (deleted once opened) or `k` (kept until it
@@ -34,7 +35,7 @@ const ID_CHARS = 22;
 const KEY_CHARS = 43;
 const CHECKSUM_CHARS = 8;
 // The latest time a Date can hold, so a parsed expiry time always makes a date.
-const MAX_TIME_MS = 8.64e15;
+export const MAX_TIME_MS = 8.64e15;
 const LINK_PATTERN =
   /^([pn])\.([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{43})\.([ok])\.([1-9a-z][0-9a-z]{0,10})\.([0-9a-f]{8})$/;
 

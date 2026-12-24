@@ -17,10 +17,10 @@
     <p>Your note is encrypted in your browser before it is sent. The key is the part of the link after the #, and browsers do not send that part to us. We never receive the key, your password or the text of your note.</p>
 
     <h2>What we store</h2>
-    <p>For each note we store a random ID, the encrypted note, a one-way hash that lets us check the link and password, the number of tries and the time the note expires. We also keep daily totals of notes created, opened, expired unread and deleted after ten wrong tries. The totals say nothing about any single note or person.</p>
+    <p>For each note we store a random ID, the encrypted note, a one-way hash that lets us check the link and password, the number of tries, the time the note expires and whether it is deleted once it's opened. We also keep daily totals of notes created, opened, expired, and deleted after ten wrong tries. A note that can be opened many times is counted each time it is opened. The totals say nothing about any single note or person.</p>
 
     <h2>How long we keep it</h2>
-    <p>A note is deleted from our live database when it is opened, after ten wrong tries, or once it is 7 days old, whichever comes first. A note that is 7 days old can no longer be opened, and an hourly cleanup removes it. Our database provider, Cloudflare, keeps recovery copies for up to 30 days. Those copies hold the encrypted note and never the key.</p>
+    <p>The sender chooses whether a note expires after 1 hour, 1 day or 7 days, and whether it is deleted once it's opened or kept until it expires. We delete a note from our live database after ten wrong tries or once it expires, whichever comes first. Unless the sender chose to keep it, we also delete it when it is opened. An expired note can no longer be opened, and an hourly cleanup removes it. Whatever the sender chose, our database provider, Cloudflare, keeps recovery copies for up to 30 days. Those copies hold the encrypted note and never the key.</p>
 
     <h2>IP addresses and logs</h2>
     <p>Cloudflare hosts this site and handles every request, so it sees your IP address. We use the address only to limit how many requests one visitor can make in a minute. We do not store it, and our logs hold no IP addresses or note IDs.</p>
@@ -31,10 +31,10 @@
     <h2 id="encryption-strength">How strong the encryption is</h2>
     <p>Without the link: our server hands over an encrypted note only to a browser that proves it has the key from the link, and the password if there is one. Ten wrong tries delete the note. If someone stole a copy of our database, they would have the encrypted note but not the key. At a billion trillion guesses a second, finding the key would take, on average, a number of years with 49 digits. The universe is about 14 billion years old, a number with 11 digits.</p>
     <p>With the link but not the password: someone gets ten tries before the note is deleted. If they also had a copy of our database, they could keep guessing. One top graphics card would need about 3,000 years on average to guess four suggested words, and a thousand cards would need about 3 years. A common password could take seconds or minutes.</p>
-    <p>With the link to a note that has no password: the first person to use the link can open it, so add a password if someone else might see the link.</p>
+    <p>With the link to a note that has no password: anyone who has the link can open it, so add a password if someone else might see the link. If the note is deleted once it's opened, only the first person to use the link can open it.</p>
 
     <h2>What this does not protect against</h2>
-    <p>Anyone who gets the link first can open the note, unless you added a password. Anyone with the link can also destroy a note that has a password by trying ten wrong ones. Your browser's history, or the app you send the link with, may keep a copy of the link. If someone changed the code this site serves, the changed code could read your note.</p>
+    <p>A note without a password can be opened by the first person to use the link. If you chose to keep that note until it expires, anyone with the link can open it until then, and nothing tells you that they did. Anyone with the link can also destroy a note that has a password by trying ten wrong ones. Your browser's history, or the app you send the link with, may keep a copy of the link. If someone changed the code this site serves, the changed code could read your note.</p>
 
     <h2>Contact</h2>
     <p>Write to <a href="mailto:contact@arcaneseal.com">contact@arcaneseal.com</a> with questions about this page. If you write to us, we receive your email address and your message.</p>

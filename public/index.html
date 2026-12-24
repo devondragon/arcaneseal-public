@@ -41,6 +41,21 @@
               <p id="password-error" class="error" role="alert" hidden></p>
             </fieldset>
           </div>
+          <fieldset class="setting" id="expiry-section">
+            <legend class="name">Expires after</legend>
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.4 2"/></svg>
+            <div class="choices">
+              <label><input type="radio" name="expiry" value="1h"><span>1 hour</span></label>
+              <label><input type="radio" name="expiry" value="1d"><span>1 day</span></label>
+              <label><input type="radio" name="expiry" value="7d" checked><span>7 days</span></label>
+            </div>
+          </fieldset>
+          <div class="setting" id="open-section">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M19.9 9A8.5 8.5 0 1 0 20.5 12"/><path d="m12 8.6 3.4 3.4-3.4 3.4L8.6 12z"/></svg>
+            <label class="name" for="delete-once">Delete after it's opened once</label>
+            <input id="delete-once" type="checkbox" role="switch" checked aria-describedby="keep-hint">
+            <p id="keep-hint" class="hint" role="status"></p>
+          </div>
           <div class="send">
             <p id="encryption-claim">Without the link, cracking this note would take far longer than the age of the universe.</p>
             <p id="link-warning">Anyone who gets the link first can open the note, unless you add a password. Send the password separately from the link.</p>

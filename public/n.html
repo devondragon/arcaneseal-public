@@ -20,7 +20,7 @@
       <svg id="note-seal" class="seal" aria-hidden="true"></svg>
       <h1 id="title" aria-live="polite">A sealed note awaits</h1>
       <div class="ask">
-        <p class="intro">You can open it only once, and opening it deletes it. Be ready to copy what you need.</p>
+        <p id="intro" class="intro">You can open it only once, and opening it deletes it. Be ready to copy what you need.</p>
         <div id="password-section" class="password" hidden>
           <label for="password">Password (capital letters, spaces and hyphens don't matter)</label>
           <input id="password" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="status" />
@@ -31,7 +31,7 @@
       <p id="read-expiry"></p>
       <div id="note" class="note panel" role="region" aria-label="Note" tabindex="-1" hidden></div>
       <div id="after-note" class="after" hidden>
-        <p>This note is now deleted. Copy what you need before you close this page.</p>
+        <p id="after-text">This note is now deleted. Copy what you need before you close this page.</p>
         <button id="copy-note" type="button" class="primary" aria-live="polite">Copy note</button>
       </div>
       <p id="write-own" hidden><a href="/" target="_blank" rel="noopener">Write your own note</a></p>
