@@ -1,0 +1,74 @@
+body {
+  font-family: system-ui, sans-serif;
+  margin: 0;
+  color: #1a1a1a;
+  background: #ffffff;
+}
+
+main {
+  max-width: 40rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
+
+input[type='text'] {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  padding: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+/* The optional password: its hint, the "Suggest four words" button and the
+   field, between the note and "Create link" (on the read page, above "Show
+   note"). */
+.password {
+  margin: 1rem 0;
+}
+
+fieldset.password {
+  border: 1px solid #767676;
+  padding: 0.5rem 1rem;
+}
+
+.password button {
+  margin-bottom: 0.75rem;
+}
+
+.hint {
+  margin-top: 0;
+}
+
+.error {
+  color: #a30000;
+}
+
+/* The note is shown as plain text: keep the sender's line breaks and spaces. */
+.note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid #767676;
+  padding: 1rem;
+}
+
+/* The one text line at the end of each page (the Hourmancer link). */
+.promo {
+  margin-top: 2rem;
+}
+
+/* The link to share is long and has no spaces, so let it wrap anywhere. */
+.link {
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, monospace;
+}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ArcaneSeal: read a note</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/read.js"></script>
+</head>
+<body>
+  <main>
+    <h1>ArcaneSeal</h1>
+    <div id="password-section" class="password" hidden>
+      <label for="password">Password (capital letters, spaces and hyphens don't matter)</label>
+      <input id="password" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="status" />
+    </div>
+    <button type="button" id="show-note">Show note</button>
+    <p id="status" role="status"></p>
+    <div id="note" class="note" aria-label="Note" hidden></div>
+    <p class="promo">Hourmancer: automatic scheduling you can commit to. <a href="https://hourmancer.ai/?utm_source=arcaneseal&amp;utm_medium=text-line&amp;utm_campaign=launch" target="_blank" rel="noopener">Join the waitlist</a>.</p>
+    <p class="privacy"><a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
+  </main>
+</body>
+</html>

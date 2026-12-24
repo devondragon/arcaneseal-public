@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ArcaneSeal: write a note</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/write.js"></script>
+</head>
+<body>
+  <main>
+    <h1>ArcaneSeal</h1>
+    <form id="write-form" novalidate>
+      <label for="note">Your note (plain text)</label>
+      <textarea id="note" name="note" rows="12" autocomplete="off" spellcheck="false" aria-describedby="note-count note-error"></textarea>
+      <p id="note-count" aria-live="polite">0 / 10,000 characters</p>
+      <p id="note-error" class="error" role="alert" hidden></p>
+      <fieldset id="password-section" class="password">
+        <legend>Password (optional)</legend>
+        <p id="password-hint" class="hint">Leave it empty for a note without a password, or let the page suggest four random words.</p>
+        <button id="suggest-words" type="button" aria-describedby="password-hint">Suggest four words</button>
+        <p id="words-strength" class="hint">Four suggested words would take one top graphics card about 3,000 years to guess on average, even with the link and a copy of our database. A common password could take seconds or minutes.</p>
+        <label for="password">Password (at least 8 characters, not counting spaces and hyphens)</label>
+        <input id="password" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="password-hint password-error" />
+        <p id="password-error" class="error" role="alert" hidden></p>
+      </fieldset>
+      <p id="encryption-claim">Without the link, cracking this note would take far longer than the age of the universe.</p>
+      <p id="link-warning">Anyone who gets the link first can open the note, unless you add a password. Send the password separately from the link.</p>
+      <p id="strength-link"><a href="/privacy#encryption-strength" target="_blank" rel="noopener">How strong is the encryption?</a></p>
+      <button id="create-link" type="submit">Create link</button>
+      <p id="status" role="status"></p>
+      <p id="note-link" class="link" aria-label="Link to the note" hidden></p>
+    </form>
+    <p class="promo">Hourmancer: automatic scheduling you can commit to. <a href="https://hourmancer.ai/?utm_source=arcaneseal&amp;utm_medium=text-line&amp;utm_campaign=launch" target="_blank" rel="noopener">Join the waitlist</a>.</p>
+    <p class="privacy"><a href="/privacy" target="_blank" rel="noopener">Privacy</a></p>
+  </main>
+</body>
+</html>
