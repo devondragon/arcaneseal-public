@@ -9,6 +9,7 @@ This is the browser code of [arcaneseal.com](https://arcaneseal.com), a site for
 - `public/privacy.html`: the privacy page, served at `/privacy`.
 - `public/js/`: the pages' scripts. `note-crypto.js` holds the link, key, proof and note encryption code.
 - `public/css/`: the pages' style sheet.
+- `public/fonts/` and `public/img/`: the fonts and line drawings the style sheet uses.
 - `public/_headers`: the response headers Cloudflare adds to the pages, including the content security policy. Cloudflare reads this file and does not serve it.
 - `SHA256SUMS`: the SHA-256 of every file under `public/`.
 
@@ -36,6 +37,8 @@ curl -s https://arcaneseal.com/js/note-crypto.js | shasum -a 256
 
 ## License
 
-The code is under the MIT license (see `LICENSE`), except for the word list.
+The code is under the MIT license (see `LICENSE`), except for the word list and the fonts.
+
+The fonts in `public/fonts/`, EB Garamond and Geist, are under the SIL Open Font License 1.1. The license text for each is next to it.
 
 `public/js/wordlist.js` is not under the MIT license. It is the EFF large word list by the Electronic Frontier Foundation (EFF), <https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt>, used under the Creative Commons Attribution 4.0 International license (CC BY 4.0), <https://creativecommons.org/licenses/by/4.0/>. The dice numbers before each word were removed, and the words are kept in the source's order as a JavaScript array.

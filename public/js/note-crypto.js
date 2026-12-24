@@ -6,10 +6,17 @@
 // only the note ID, the encrypted note and a hash of the opening proof when a
 // note is created, and the note ID and the proof when it is opened.
 //
-// Link format: `p` (password) or `n` (no password), then a random 16-byte ID,
-// a random 32-byte key and a checksum, joined by dots. ID and key are
-// base64url without padding (22 and 43 characters). The checksum is the first
-// 8 lowercase hex characters of SHA-256 over everything before the last dot.
+// Link format: `p` (password) or `n` (no password), a random 16-byte ID, a
+// random 32-byte key, `o` (deleted once opened) or `k` (kept until it
+// expires), the expiry time and a checksum, joined by dots. ID and key are
+// base64url without padding (22 and 43 characters). The expiry time is in
+// milliseconds since the Unix epoch, written in lowercase base 36. The checksum
+// is the first 8 lowercase hex characters of SHA-256 over everything before the
+// last dot.
+//
+// The opened-once setting and the expiry time are only for the read page to
+// show. Anyone can edit their own copy of a link, so they are never sent, and
+// the server alone decides when a note is deleted or has expired.
 //
 // The ID's 16 bytes are the salt for PBKDF2 and HKDF. The HKDF-SHA-256 input
 // is the link key, followed by the 32-byte PBKDF2-SHA-256 result (600,000
@@ -26,7 +33,10 @@ export const OPEN_INFO = 'arcaneseal/v1/open';
 const ID_CHARS = 22;
 const KEY_CHARS = 43;
 const CHECKSUM_CHARS = 8;
-const LINK_PATTERN = /^([pn])\.([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{43})\.([0-9a-f]{8})$/;
+// The latest time a Date can hold, so a parsed expiry time always makes a date.
+const MAX_TIME_MS = 8.64e15;
+const LINK_PATTERN =
+  /^([pn])\.([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{43})\.([ok])\.([1-9a-z][0-9a-z]{0,10})\.([0-9a-f]{8})$/;
 
 const encoder = new TextEncoder();
 
@@ -73,28 +83,44 @@ export async function linkChecksum(body) {
   return toHex(await sha256(encoder.encode(body))).slice(0, CHECKSUM_CHARS);
 }
 
-export async function buildLink({ id, key, hasPassword }) {
-  const body = `${hasPassword ? 'p' : 'n'}.${bytesToBase64url(id)}.${bytesToBase64url(key)}`;
+function isExpiryTime(ms) {
+  return Number.isInteger(ms) && ms > 0 && ms <= MAX_TIME_MS;
+}
+
+// Throws on a bad expiry time or setting: a link that says something untrue
+// about its note is worse than no link.
+export async function buildLink({ id, key, hasPassword, opensOnce, expiresAt }) {
+  if (typeof opensOnce !== 'boolean') throw new TypeError('opensOnce must be true or false');
+  if (!isExpiryTime(expiresAt)) throw new TypeError('expiresAt must be a time in milliseconds');
+  const body = [
+    hasPassword ? 'p' : 'n',
+    bytesToBase64url(id),
+    bytesToBase64url(key),
+    opensOnce ? 'o' : 'k',
+    expiresAt.toString(36),
+  ].join('.');
   return `${body}.${await linkChecksum(body)}`;
 }
 
 // Reads a link (with or without the leading `#`). Returns null when its shape
-// or checksum is wrong, or when the ID or key is not written the one way
-// buildLink writes it (unused low bits in the last character must be zero),
-// so the ID text sent to the server always names the bytes the key derivation
-// used.
+// or checksum is wrong, when the expiry time is later than a date can be, or
+// when the ID or key is not written the one way buildLink writes it (unused
+// low bits in the last character must be zero), so the ID text sent to the
+// server always names the bytes the key derivation used.
 export async function parseLink(fragment) {
   const link = fragment.startsWith('#') ? fragment.slice(1) : fragment;
   const match = LINK_PATTERN.exec(link);
   if (!match) return null;
-  const [, prefix, idText, keyText, checksum] = match;
+  const [, prefix, idText, keyText, setting, expiryText, checksum] = match;
   if ((await linkChecksum(link.slice(0, link.lastIndexOf('.')))) !== checksum) return null;
   const id = base64urlToBytes(idText);
   const key = base64urlToBytes(keyText);
   if (id.length !== ID_BYTES || key.length !== KEY_BYTES) return null;
   if (idText.length !== ID_CHARS || keyText.length !== KEY_CHARS) return null;
   if (bytesToBase64url(id) !== idText || bytesToBase64url(key) !== keyText) return null;
-  return { hasPassword: prefix === 'p', id, idText, key };
+  const expiresAt = parseInt(expiryText, 36);
+  if (!isExpiryTime(expiresAt)) return null;
+  return { hasPassword: prefix === 'p', id, idText, key, opensOnce: setting === 'o', expiresAt };
 }
 
 async function passwordBits(password, salt) {
@@ -161,22 +187,31 @@ export async function decryptNote(note, encryptKey) {
   return new TextDecoder('utf-8', { fatal: true }).decode(plain);
 }
 
-// Everything needed to create a note: the link to share (which holds the key)
-// and the create request body (which does not).
+// Everything needed to create a note: the create request body, and the parts
+// of the link that the browser knows. The key is only in linkParts. The link
+// also needs the expiry time from the server's answer, so the caller finishes
+// it with buildLink and then wipes linkParts.key. If anything here fails, the
+// key is wiped before the error reaches the caller.
 export async function sealNote(text, { password = null } = {}) {
   const id = randomBytes(ID_BYTES);
   const key = randomBytes(KEY_BYTES);
   const hasPassword = password !== null;
-  const { encryptKey, proof } = await deriveSecrets({ id, key, password });
-  const link = await buildLink({ id, key, hasPassword });
-  const body = {
-    id: bytesToBase64url(id),
-    note: await encryptNote(text, encryptKey),
-    proofHash: await hashProof(proof),
-  };
-  key.fill(0);
-  proof.fill(0);
-  return { link, body };
+  let proof = null;
+  try {
+    const secrets = await deriveSecrets({ id, key, password });
+    proof = secrets.proof;
+    const body = {
+      id: bytesToBase64url(id),
+      note: await encryptNote(text, secrets.encryptKey),
+      proofHash: await hashProof(proof),
+    };
+    return { body, linkParts: { id, key, hasPassword } };
+  } catch (error) {
+    key.fill(0);
+    throw error;
+  } finally {
+    proof?.fill(0);
+  }
 }
 
 // Everything needed to open a parsed link: the open request body and the key

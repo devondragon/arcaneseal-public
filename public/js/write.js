@@ -4,9 +4,11 @@
 // password is checked for its 8-character minimum first, and only feeds the
 // key derivation.
 
+import { copyOnClick } from './copy.js';
+import { formatDateTime } from './dates.js';
 import { MAX_NOTE_CHARS, checkNoteLength, formatCount } from './limits.js';
-import { sealNote } from './note-crypto.js';
-import { checkPassword, passwordFrom, suggestPassword } from './password.js';
+import { buildLink, sealNote } from './note-crypto.js';
+import { checkPassword, suggestPassword } from './password.js';
 import { WORDS } from './wordlist.js';
 
 export function countLabel(text) {
@@ -19,7 +21,7 @@ export function tooLongMessage(length) {
 }
 
 export const PASSWORD_TOO_SHORT =
-  'Your password needs at least 8 characters, not counting spaces and hyphens. Clear it to create a note without a password.';
+  'Your password needs at least 8 characters, not counting spaces and hyphens. Turn off "Require a password" to create a note without a password.';
 
 // Runs the length checks, then hands the note to the create flow. A note over
 // the limit calls showError, and a password (null means none) under the
@@ -54,37 +56,70 @@ async function sendCreate(body) {
   });
 }
 
+// Puts the finished link's screen in place of the form (style.css follows
+// data-result on <main>): the password, if there is one, and what happens to
+// the note.
+function showReady(doc, { password, expiresAt }) {
+  const page = doc.getElementById('page');
+  if (!page) return;
+  doc.getElementById('password-part').hidden = password === null;
+  doc.getElementById('password-out').textContent = password ?? '';
+  doc.getElementById('expires-out').textContent =
+    `The note is deleted once it's opened. If nobody opens it, it expires on ${formatDateTime(expiresAt)}.`;
+  page.dataset.result = 'ready';
+  // The form and its focused button are gone, so the next step gets the focus.
+  // The page may be scrolled down to that button, so it goes back to the top.
+  doc.getElementById('copy-link').focus({ preventScroll: true });
+  globalThis.scrollTo?.(0, 0);
+}
+
 // Encrypts the note in the browser, sends the create request and shows the
-// link. A password, when getPassword gives one, only feeds the key derivation.
+// link. The link says when the note expires, so it is finished only once the
+// server has answered with that time. A password, when getPassword gives one,
+// only feeds the key derivation.
 export function encryptAndCreate(doc, { getPassword = () => null, location = globalThis.location } = {}) {
   const status = doc.getElementById('status');
   const linkOut = doc.getElementById('note-link');
+  const page = doc.getElementById('page');
+  const fail = (code) => {
+    status.textContent = createErrorMessage(code);
+    if (page) page.dataset.result = 'failed';
+  };
   return async (text) => {
+    if (page) page.dataset.result = '';
     linkOut.textContent = '';
     linkOut.hidden = true;
     status.textContent = 'Creating your link…';
     const password = getPassword() || null;
     try {
       for (let attempt = 1; attempt <= MAX_CREATE_ATTEMPTS; attempt += 1) {
-        const { link, body } = await sealNote(text, { password });
-        const res = await sendCreate(body);
-        if (res.status === 409 && attempt < MAX_CREATE_ATTEMPTS) continue;
-        if (!res.ok) {
-          status.textContent = createErrorMessage(res.status);
+        const { body, linkParts } = await sealNote(text, { password });
+        try {
+          const res = await sendCreate(body);
+          if (res.status === 409 && attempt < MAX_CREATE_ATTEMPTS) continue;
+          if (!res.ok) {
+            fail(res.status);
+            return;
+          }
+          const { expiresAt } = await res.json();
+          // Every note is deleted once it is opened.
+          const link = await buildLink({ ...linkParts, opensOnce: true, expiresAt });
+          linkOut.textContent = `${location.origin}/n#${link}`;
+          linkOut.hidden = false;
+          status.textContent = 'Your link is ready.';
+          showReady(doc, { password, expiresAt });
           return;
+        } finally {
+          linkParts.key.fill(0);
         }
-        linkOut.textContent = `${location.origin}/n#${link}`;
-        linkOut.hidden = false;
-        status.textContent = 'Your link is ready.';
-        return;
       }
     } catch {
-      status.textContent = createErrorMessage(0);
+      fail(0);
     }
   };
 }
 
-export function initWritePage(doc, { create, getPassword, location } = {}) {
+export function initWritePage(doc, { create, getPassword, location = globalThis.location } = {}) {
   const form = doc.getElementById('write-form');
   const textarea = doc.getElementById('note');
   const counter = doc.getElementById('note-count');
@@ -93,20 +128,31 @@ export function initWritePage(doc, { create, getPassword, location } = {}) {
   const passwordField = doc.getElementById('password');
   const passwordError = doc.getElementById('password-error');
   const suggest = doc.getElementById('suggest-words');
-  const readPassword = getPassword ?? (() => passwordFrom(passwordField));
+  const page = doc.getElementById('page');
+  const usePassword = doc.getElementById('use-password');
+  const passwordSection = doc.getElementById('password-section');
+  // With "Require a password" on, an empty field is a password that is too
+  // short, so nobody sends a note they think has a password. Off means none.
+  const readPassword = getPassword ?? (() => (usePassword?.checked ? passwordField.value : null));
   const createFlow = create ?? encryptAndCreate(doc, { getPassword: readPassword, location });
   // The running create, so callers (and tests) can wait for it to finish.
   let pending = Promise.resolve();
   // True while a create runs. A submit then (a double-click, a second Enter)
-  // is ignored, so each create action sends one request. The password field
-  // is read-only and "Suggest four words" is off meanwhile: the link is made
-  // with the password read at submit, so the field keeps showing that one.
+  // is ignored, so each create action sends one request. The note and the
+  // password field are read-only, and "Suggest four words" and "Require a password" are off
+  // meanwhile: the link is made with what they held at submit, so a change made
+  // now would be missing from it.
   let busy = false;
   const setBusy = (value) => {
     busy = value;
     if (button) button.disabled = value;
     if (suggest) suggest.disabled = value;
+    if (usePassword) usePassword.disabled = value;
     if (passwordField) passwordField.readOnly = value;
+    textarea.readOnly = value;
+    // Turning the button off took the focus from it. After a failed create it
+    // gets it back.
+    if (!value && page?.dataset.result === 'failed' && doc.activeElement === doc.body) button.focus();
   };
   const createNote = (text) => {
     setBusy(true);
@@ -152,12 +198,24 @@ export function initWritePage(doc, { create, getPassword, location } = {}) {
   };
 
   textarea.addEventListener('input', update);
-  // A message from a refused submit goes once the field is empty or long
-  // enough.
+  // A message from a refused submit goes once the password is long enough.
   passwordField?.addEventListener('input', () => {
-    const password = passwordFrom(passwordField);
-    if (password === null || checkPassword(password).ok) hidePasswordError();
+    if (checkPassword(passwordField.value).ok) hidePasswordError();
   });
+  // Shows the password section while the switch is on. Turning it off clears
+  // the password, so none is left in a field nobody can see.
+  const showPasswordSection = () => {
+    passwordSection.hidden = !usePassword.checked;
+    if (usePassword.checked) return;
+    passwordField.value = '';
+    hidePasswordError();
+  };
+  usePassword?.addEventListener('change', () => {
+    showPasswordSection();
+    if (usePassword.checked) passwordField.focus();
+  });
+  // A browser may bring back an earlier switch setting when it reloads a page.
+  if (usePassword) showPasswordSection();
   // Fills the field with four new words, replacing what was there. It is a
   // plain button (type="button"), so it never submits the form, and the words
   // come from the list in the page, so it sends nothing.
@@ -173,6 +231,10 @@ export function initWritePage(doc, { create, getPassword, location } = {}) {
     hidePasswordError();
     submitNote(textarea.value, { create: createNote, showError, password: readPassword(), showPasswordError });
   });
+  copyOnClick(doc.getElementById('copy-link'), () => doc.getElementById('note-link').textContent);
+  copyOnClick(doc.getElementById('copy-password'), () => doc.getElementById('password-out').textContent);
+  // Loads the page again, so nothing of the last note is left in it.
+  doc.getElementById('write-another')?.addEventListener('click', () => location.assign('/'));
   update();
   return { settled: () => pending };
 }
