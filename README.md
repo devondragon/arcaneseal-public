@@ -37,6 +37,10 @@ curl -s https://arcaneseal.com/n | shasum -a 256
 curl -s https://arcaneseal.com/js/note-crypto.js | shasum -a 256
 ```
 
+## Security review
+
+On December 24, 2026, before launch, we ran a high-effort security scan of the whole ArcaneSeal codebase, this browser code and the private server code, with Claude Mythos 5.2, an AI model from Anthropic. It used 107 research agents and took just under two hours. It reported no critical or high findings, 4 medium and 11 low. We addressed all 15, and the code here includes the changes.
+
 ## License
 
 The code is under the MIT license (see `LICENSE`), except for the word list and the fonts.
