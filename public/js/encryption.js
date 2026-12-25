@@ -6,7 +6,7 @@
 // The box is hidden in the page until the first text is encrypted, so when that
 // can't be done the page is the text alone.
 
-import { bytesToBase64url, sealNote } from './note-crypto.js';
+import { ID_BYTES, bytesToBase64url, randomBytes, sealNote } from './note-crypto.js';
 import { createSeal } from './seal.js';
 
 export function initDemo(doc, { seal = sealNote, draw = createSeal } = {}) {
@@ -30,7 +30,8 @@ export function initDemo(doc, { seal = sealNote, draw = createSeal } = {}) {
     const { body, linkParts } = sealed;
     note.textContent = body.note;
     key.textContent = bytesToBase64url(linkParts.key);
-    picture.setId(linkParts.id).setState('sealed');
+    // A real note's ID comes from the server, and this box sends nothing.
+    picture.setId(randomBytes(ID_BYTES)).setState('sealed');
     doc.getElementById('demo').hidden = false;
   };
 

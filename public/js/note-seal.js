@@ -37,7 +37,11 @@ export function initWriteSeals(doc, { draw = createSeal, Observer = globalThis.M
 
   const seal = draw(doc.getElementById('note-seal'), { state: 'draft' });
   onResult(page, Observer, async () => {
-    if (page.dataset.result !== 'ready') return;
+    if (page.dataset.result !== 'ready') {
+      // write.js empties the form as the sender leaves the finished screen.
+      updateDraft();
+      return;
+    }
     const link = doc.getElementById('note-link').textContent;
     const id = await noteIdFrom(link.slice(link.indexOf('#')));
     if (id) seal.setId(id).setState('sealed');

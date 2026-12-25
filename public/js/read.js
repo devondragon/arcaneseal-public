@@ -4,7 +4,8 @@
 // damaged link is reported (and the button turned off) before any click. Once
 // the note is deleted or gone, the key is cleared from the address bar. A note
 // that the server keeps until it expires leaves the key there, so the same
-// address opens it again.
+// address opens it again. Leaving the page empties the password field and
+// erases an opened note, unless its link alone opens it again.
 
 import { copyOnClick } from './copy.js';
 import { formatDateTime } from './dates.js';
@@ -31,7 +32,7 @@ const EXPIRED_TITLE = 'This note has probably expired';
 const OPENS_ONCE = 'You can open it only once, and opening it deletes it. Be ready to copy what you need.';
 const OPENS_AGAIN = 'You can open it as many times as you like until it expires.';
 // Under an opened note that the server deleted.
-const NOW_DELETED = 'This note is now deleted. Copy what you need before you close this page.';
+const NOW_DELETED = 'This note is now deleted. Copy what you need before you close or leave this page.';
 
 // Goes under the title "This link is damaged".
 const DAMAGED = 'Some of it may be missing. Ask the sender to send it again.';
@@ -39,6 +40,9 @@ const DAMAGED = 'Some of it may be missing. Ask the sender to send it again.';
 export const GONE =
   'This note is gone or never existed. It may have been opened already, it may have expired, or ten wrong passwords may have deleted it. Ask the sender for a new one.';
 const LAST_TRY = 'Wrong password. That was the last try, so the note is deleted. Ask the sender for a new one.';
+// For a reader who comes back to the page. The address may hold another link by
+// then, so the text says which note it is about.
+const CLEARED = 'The note you opened is deleted, and its text was cleared when you left this page.';
 export const NEEDS_PASSWORD = 'This note needs its password.';
 export const PASSWORD_TOO_SHORT =
   'This password is too short. It has at least 8 characters, not counting spaces and hyphens.';
@@ -166,12 +170,15 @@ async function sendOpen(body) {
 // for `opened` with any `keptUntil`: the server keeps that note, and the link
 // opens it again.
 //
+// `show` gets the text, what goes under it, and what leaving the page needs to
+// know: whether the server deleted the note, and whether it has a password.
+//
 // The messages belong to the link that was read. If the part after `#` has
 // changed by the time one would be shown, it is not shown, so it does not
 // appear under another link. A decrypted note is still shown, and the page
-// offers the other link only once it is loaded again: unless the note is kept,
-// the server deleted it as it handed it over, so this is the only chance to
-// read it.
+// offers the other link only once it is loaded again or leaving it has erased
+// the note: unless the note is kept, the server deleted it as it handed it
+// over, so this is the only chance to read it.
 export function openFromLink(doc, { getPassword = () => null, location = globalThis.location } = {}) {
   const status = doc.getElementById('status');
   return async (show) => {
@@ -238,7 +245,8 @@ export function openFromLink(doc, { getPassword = () => null, location = globalT
     if (answer?.result === 'opened' && typeof answer.note === 'string') {
       const deleted = answer.keptUntil === undefined;
       try {
-        show(await decryptNote(answer.note, request.encryptKey), afterOpening(answer, parsed.hasPassword));
+        const { hasPassword } = parsed;
+        show(await decryptNote(answer.note, request.encryptKey), afterOpening(answer, hasPassword), { deleted, hasPassword });
         // The page is about the note now, also when the link has changed.
         status.textContent = '';
         showResult(doc, 'opened');
@@ -262,7 +270,8 @@ export function openFromLink(doc, { getPassword = () => null, location = globalT
 // `history` replaces the current entry with the same path and no `#` part. That
 // adds no history entry, reloads nothing, and fires no `hashchange`. The note
 // or message stays, "Reveal note" stays off and the password field is emptied
-// and hidden, until a new link appears after the `#`.
+// and hidden, until a new link appears after the `#` or the reader leaves the
+// page.
 export function initReadPage(
   doc,
   { open, getPassword, location = globalThis.location, win = globalThis.window, history = globalThis.history } = {},
@@ -282,6 +291,10 @@ export function initReadPage(
   // The part after `#` of the link that was used up. It is kept when that link
   // is pasted back, and forgotten once a different link arrives.
   let spentHash = '';
+  // The last note opened: whether the server deleted it, whether it has a
+  // password, and the part after `#` it was opened with. `spent` can't stand in
+  // for the first, because pasting the used-up link back resets it.
+  let opened = null;
   const updateButton = () => {
     button.disabled = opening || spent || !linkOk;
   };
@@ -315,6 +328,8 @@ export function initReadPage(
         status.textContent = '';
         hideNote(doc);
         showResult(doc, '');
+        // A password typed for one link is not sent for another.
+        if (passwordField) passwordField.value = '';
         spentHash = '';
       }
       shownHash = hash;
@@ -391,7 +406,11 @@ export function initReadPage(
     const openedHash = currentHash();
     shownHash = openedHash;
     let usedUp = false;
-    pending = Promise.resolve(openNote((text, after) => showNote(doc, text, after)))
+    const show = (text, after, { deleted = true, hasPassword = false } = {}) => {
+      opened = { deleted, hasPassword, hash: openedHash };
+      showNote(doc, text, after);
+    };
+    pending = Promise.resolve(openNote(show))
       .then((result) => {
         usedUp = result === true;
       })
@@ -420,6 +439,24 @@ export function initReadPage(
     if (event.key !== 'Enter' || event.isComposing) return;
     event.preventDefault();
     startOpen();
+  });
+
+  // Leaving the page empties it, so the browser's back/forward cache has no
+  // password and no note to bring back. Only a kept note without a password
+  // stays, because anyone who comes back can open it from its link anyway.
+  // Switching to another tab or app does not fire pagehide.
+  win?.addEventListener?.('pagehide', () => {
+    if (passwordField) passwordField.value = '';
+    if (page?.dataset.result !== 'opened' || (!opened.deleted && !opened.hasPassword)) return;
+    hideNote(doc);
+    status.textContent = opened.deleted ? CLEARED : '';
+    // A link that arrived while the note was being opened can still be opened.
+    const hash = currentHash();
+    const otherLink = hash !== '' && hash !== opened.hash;
+    showResult(doc, opened.deleted && !otherLink ? 'gone' : '');
+    // Puts back the title and texts that fit the link in the address. With no
+    // other link there, what the page says about the deleted note stays.
+    if (!opened.deleted || otherLink) checkLink();
   });
 
   copyOnClick(doc.getElementById('copy-note'), () => doc.getElementById('note').textContent);

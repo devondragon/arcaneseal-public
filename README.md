@@ -1,6 +1,6 @@
 # arcaneseal browser code
 
-This is the browser code of [arcaneseal.com](https://arcaneseal.com), a site for self-destructing encrypted notes. The note is encrypted and decrypted in your browser, with the browser's Web Crypto. The link key and the password stay in the browser: creating a note sends only the note ID, the encrypted note, a hash of a proof, how long the note should last and whether to keep it until then, and opening it sends only the note ID and the proof.
+This is the browser code of [arcaneseal.com](https://arcaneseal.com), a site for self-destructing encrypted notes. The note is encrypted and decrypted in your browser, with the browser's Web Crypto. The link key and the password stay in the browser: creating a note sends only the encrypted note, a hash of a proof, how long the note should last and whether to keep it until then, the server answers with the note's ID, and opening it sends only the note ID and the proof.
 
 ## What is here
 
