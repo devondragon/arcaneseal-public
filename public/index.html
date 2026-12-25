@@ -23,13 +23,14 @@
       <p class="brand"><svg class="mark" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4"/><path class="mark-solid" d="M12 3.86L16.94 19.25L15.75 18.59L14.57 19.25L11.57 9.93L8.58 19.25L7.82 18.82L7.06 19.25ZM11.57 13.17L11.9 15.13L12.86 15.45L11.9 15.77L11.57 17.73L11.25 15.77L10.29 15.45L11.25 15.13Z"/></svg><span>ArcaneSeal</span></p>
       <button id="theme" type="button" hidden><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg><span>Light mode</span></button>
     </header>
+    <noscript><p class="error">This page needs JavaScript to encrypt your note. Turn it on to create a link.</p></noscript>
     <form id="write-form" novalidate autocomplete="off">
       <div class="compose">
         <h1>Create a note</h1>
         <div class="note-field panel">
           <div class="draft" aria-hidden="true"><svg id="draft-seal"></svg></div>
           <label for="note">Your note</label>
-          <textarea id="note" name="note" rows="12" autocomplete="off" spellcheck="false" aria-describedby="note-count note-error"></textarea>
+          <textarea id="note" rows="12" autocomplete="off" spellcheck="false" aria-describedby="note-count note-error"></textarea>
           <p id="note-error" class="error" role="alert" hidden></p>
           <p id="note-count" aria-live="polite">0 / 10,000 characters</p>
         </div>
@@ -78,12 +79,13 @@
         <div class="ready">
           <div class="part">
             <h2>Link</h2>
-            <p id="note-link" class="link" aria-label="Link to the note" hidden></p>
+            <p id="note-link" class="link" translate="no" aria-label="Link to the note" hidden></p>
             <button id="copy-link" type="button" class="primary" aria-live="polite">Copy link</button>
+            <p class="hint">Copy the link before you leave this page. We can't show it again.</p>
           </div>
           <div id="password-part" class="part" hidden>
             <h2>Password</h2>
-            <p id="password-out" class="link"></p>
+            <p id="password-out" class="link" translate="no"></p>
             <button id="copy-password" type="button" class="secondary" aria-live="polite">Copy password</button>
             <p class="hint">Send the password separately from the link.</p>
           </div>

@@ -4,11 +4,13 @@
 // password is checked for its 8-character minimum first, and only feeds the
 // key derivation. The chosen lifetime, and whether to keep the note until it
 // expires, go with the encrypted note. The server works out the expiry time.
+// Once the link is ready the form is emptied, and leaving the page then clears
+// the link too.
 
 import { copyOnClick } from './copy.js';
 import { formatDateTime } from './dates.js';
 import { MAX_NOTE_CHARS, checkNoteLength, formatCount } from './limits.js';
-import { buildLink, sealNote } from './note-crypto.js';
+import { base64urlToBytes, buildLink, parseLink, sealNote } from './note-crypto.js';
 import { checkPassword, suggestPassword } from './password.js';
 import { WORDS } from './wordlist.js';
 
@@ -52,10 +54,6 @@ export function submitNote(text, { create, showError, password = null, showPassw
   return true;
 }
 
-// How many times a create is retried with a new ID and key when the server
-// answers 409 (the ID already exists).
-const MAX_CREATE_ATTEMPTS = 3;
-
 function createErrorMessage(status) {
   if (status === 413) return 'Your note is too long to send.';
   if (status === 429) return 'Too many notes from here. Wait a minute and try again.';
@@ -69,14 +67,14 @@ function chosenExpiry(doc) {
   return [...radios].find((radio) => radio.checked).value;
 }
 
-// The create request carries only the note ID, the encrypted note, the proof
-// hash, the chosen lifetime and whether to keep the note until it expires. The
-// link, which holds the key, stays in the page.
+// The create request carries only the encrypted note, the proof hash, the
+// chosen lifetime and whether to keep the note until it expires. The link,
+// which holds the key, stays in the page.
 async function sendCreate(body, { expiresIn, keep }) {
   return fetch('/api/create', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: body.id, note: body.note, proofHash: body.proofHash, expiresIn, keep }),
+    body: JSON.stringify({ note: body.note, proofHash: body.proofHash, expiresIn, keep }),
   });
 }
 
@@ -97,9 +95,9 @@ function showReady(doc, { password, keep, expiresAt }) {
 }
 
 // Encrypts the note in the browser, sends the create request and shows the
-// link. The link says when the note expires, so it is finished only once the
-// server has answered with that time. A password, when getPassword gives one,
-// only feeds the key derivation.
+// link. The link holds the note's ID and says when the note expires, so it is
+// finished only once the server has answered with both. A password, when
+// getPassword gives one, only feeds the key derivation.
 export function encryptAndCreate(doc, { getPassword = () => null, location = globalThis.location } = {}) {
   const status = doc.getElementById('status');
   const linkOut = doc.getElementById('note-link');
@@ -114,31 +112,31 @@ export function encryptAndCreate(doc, { getPassword = () => null, location = glo
     linkOut.hidden = true;
     status.textContent = 'Creating your link…';
     const password = getPassword() || null;
-    // Read once, so a retry sends the same choices and the link says the same.
-    // Reading them now, not when they change, also gives the right ones after a
-    // reload, when a browser may bring back earlier choices.
+    // Read once, so the link says the same as the request. Reading them now, not
+    // when they change, also gives the right ones after a reload, when a browser
+    // may bring back earlier choices.
     const expiresIn = chosenExpiry(doc);
     const keep = !doc.getElementById('delete-once').checked;
     try {
-      for (let attempt = 1; attempt <= MAX_CREATE_ATTEMPTS; attempt += 1) {
-        const { body, linkParts } = await sealNote(text, { password });
-        try {
-          const res = await sendCreate(body, { expiresIn, keep });
-          if (res.status === 409 && attempt < MAX_CREATE_ATTEMPTS) continue;
-          if (!res.ok) {
-            fail(res.status);
-            return;
-          }
-          const { expiresAt } = await res.json();
-          const link = await buildLink({ ...linkParts, opensOnce: !keep, expiresAt });
-          linkOut.textContent = `${location.origin}/n#${link}`;
-          linkOut.hidden = false;
-          status.textContent = 'Your link is ready.';
-          showReady(doc, { password, keep, expiresAt });
+      const { body, linkParts } = await sealNote(text, { password });
+      try {
+        const res = await sendCreate(body, { expiresIn, keep });
+        if (!res.ok) {
+          fail(res.status);
           return;
-        } finally {
-          linkParts.key.fill(0);
         }
+        const { id, expiresAt } = await res.json();
+        const link = await buildLink({ ...linkParts, id: base64urlToBytes(id), opensOnce: !keep, expiresAt });
+        // An unusable ID in the answer would make a link that opens nothing.
+        const parsed = await parseLink(link);
+        parsed?.key.fill(0);
+        if (parsed?.idText !== id) throw new Error('the link would not open');
+        linkOut.textContent = `${location.origin}/n#${link}`;
+        linkOut.hidden = false;
+        status.textContent = 'Your link is ready.';
+        showReady(doc, { password, keep, expiresAt });
+      } finally {
+        linkParts.key.fill(0);
       }
     } catch {
       fail(0);
@@ -146,7 +144,7 @@ export function encryptAndCreate(doc, { getPassword = () => null, location = glo
   };
 }
 
-export function initWritePage(doc, { create, getPassword, location = globalThis.location } = {}) {
+export function initWritePage(doc, { create, getPassword, location = globalThis.location, win = globalThis.window } = {}) {
   const form = doc.getElementById('write-form');
   const textarea = doc.getElementById('note');
   const counter = doc.getElementById('note-count');
@@ -190,7 +188,14 @@ export function initWritePage(doc, { create, getPassword, location = globalThis.
   const createNote = (text) => {
     setBusy(true);
     try {
-      pending = Promise.resolve(createFlow(text)).finally(() => setBusy(false));
+      pending = Promise.resolve(createFlow(text)).finally(() => {
+        setBusy(false);
+        // The form is hidden now, so it keeps no copy of the note or password.
+        if (page?.dataset.result !== 'ready') return;
+        textarea.value = '';
+        if (passwordField) passwordField.value = '';
+        update();
+      });
     } catch (err) {
       setBusy(false);
       throw err;
@@ -275,6 +280,21 @@ export function initWritePage(doc, { create, getPassword, location = globalThis.
     hideError();
     hidePasswordError();
     submitNote(textarea.value, { create: createNote, showError, password: readPassword(), showPasswordError });
+  });
+  // Leaving the finished screen puts the empty form back, with every setting as
+  // on a fresh load, so the browser's back/forward cache has no link or password
+  // to bring back. A note that is still being written, or whose create failed,
+  // stays.
+  win?.addEventListener?.('pagehide', () => {
+    if (page?.dataset.result !== 'ready') return;
+    for (const id of ['note-link', 'password-out', 'status', 'expires-out']) doc.getElementById(id).textContent = '';
+    doc.getElementById('note-link').hidden = true;
+    doc.getElementById('password-part').hidden = true;
+    form.reset();
+    showPasswordSection();
+    showDeleteOnce();
+    update();
+    page.dataset.result = '';
   });
   copyOnClick(doc.getElementById('copy-link'), () => doc.getElementById('note-link').textContent);
   copyOnClick(doc.getElementById('copy-password'), () => doc.getElementById('password-out').textContent);

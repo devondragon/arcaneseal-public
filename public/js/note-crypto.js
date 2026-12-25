@@ -3,9 +3,10 @@
 // encryption library is used.
 //
 // The link key and the password never leave the browser. The server receives
-// only the note ID, the encrypted note, a hash of the opening proof, the chosen
-// lifetime and whether to keep the note until it expires when a note is
-// created, and the note ID and the proof when it is opened.
+// only the encrypted note, a hash of the opening proof, the chosen lifetime and
+// whether to keep the note until it expires when a note is created, and the
+// note ID and the proof when it is opened. The server makes the ID and answers
+// with it, so nobody can store a note under an ID that was used before.
 //
 // Link format: `p` (password) or `n` (no password), a random 16-byte ID, a
 // random 32-byte key, `o` (deleted once opened) or `k` (kept until it
@@ -19,17 +20,26 @@
 // show. Anyone can edit their own copy of a link, so they are never sent, and
 // the server alone decides when a note is deleted or has expired.
 //
-// The ID's 16 bytes are the salt for PBKDF2 and HKDF. The HKDF-SHA-256 input
-// is the link key, followed by the 32-byte PBKDF2-SHA-256 result (600,000
-// rounds) when there is a password. The label `arcaneseal/v1/encrypt` gives
-// the AES-256-GCM key and `arcaneseal/v1/open` gives the proof.
+// Every secret comes from the link key and the password alone. The ID has no
+// part in it: the server chooses it, and only after the note is encrypted.
+//
+//   salt       HKDF-SHA-256 of the link key, with no salt and the label
+//              `arcaneseal/v2/salt`, 16 bytes. Each note has its own key, so
+//              each has its own salt.
+//   input      the link key, followed by the 32-byte PBKDF2-SHA-256 result
+//              (the password, that salt, 600,000 rounds) when there is one.
+//   AES key    HKDF-SHA-256 of the input, with that salt and the label
+//              `arcaneseal/v2/encrypt`, for AES-256-GCM.
+//   proof      the same with the label `arcaneseal/v2/open`.
 
 export const ID_BYTES = 16;
 export const KEY_BYTES = 32;
 export const IV_BYTES = 12;
 export const PBKDF2_ITERATIONS = 600000;
-export const ENCRYPT_INFO = 'arcaneseal/v1/encrypt';
-export const OPEN_INFO = 'arcaneseal/v1/open';
+export const SALT_BYTES = 16;
+export const SALT_INFO = 'arcaneseal/v2/salt';
+export const ENCRYPT_INFO = 'arcaneseal/v2/encrypt';
+export const OPEN_INFO = 'arcaneseal/v2/open';
 
 const ID_CHARS = 22;
 const KEY_CHARS = 43;
@@ -124,6 +134,13 @@ export async function parseLink(fragment) {
   return { hasPassword: prefix === 'p', id, idText, key, opensOnce: setting === 'o', expiresAt };
 }
 
+// The salt for PBKDF2 and HKDF that belongs to a link key.
+async function saltFrom(key) {
+  const material = await crypto.subtle.importKey('raw', key, 'HKDF', false, ['deriveBits']);
+  const params = { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: encoder.encode(SALT_INFO) };
+  return new Uint8Array(await crypto.subtle.deriveBits(params, material, SALT_BYTES * 8));
+}
+
 async function passwordBits(password, salt) {
   const material = await crypto.subtle.importKey('raw', encoder.encode(cleanPassword(password)), 'PBKDF2', false, [
     'deriveBits',
@@ -139,31 +156,42 @@ async function passwordBits(password, salt) {
 // The two 32-byte values a link key and optional password give: the raw AES
 // key bytes and the opening proof. Page code uses deriveSecrets instead, which
 // keeps the encryption key non-extractable.
-export async function deriveSecretBytes({ id, key, password = null }) {
+export async function deriveSecretBytes({ key, password = null }) {
+  const salt = await saltFrom(key);
   let input = key;
   if (password !== null) {
-    const stretched = await passwordBits(password, id);
+    const stretched = await passwordBits(password, salt);
     input = new Uint8Array(KEY_BYTES + stretched.length);
     input.set(key);
     input.set(stretched, KEY_BYTES);
     stretched.fill(0);
   }
-  const material = await crypto.subtle.importKey('raw', input, 'HKDF', false, ['deriveBits']);
-  if (input !== key) input.fill(0);
+  let material;
+  try {
+    material = await crypto.subtle.importKey('raw', input, 'HKDF', false, ['deriveBits']);
+  } finally {
+    if (input !== key) input.fill(0);
+  }
   const hkdf = (info) =>
-    crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: id, info: encoder.encode(info) }, material, 256);
+    crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info: encoder.encode(info) }, material, 256);
   const [encryptKey, proof] = await Promise.all([hkdf(ENCRYPT_INFO), hkdf(OPEN_INFO)]);
   return { encryptKey: new Uint8Array(encryptKey), proof: new Uint8Array(proof) };
 }
 
-export async function deriveSecrets({ id, key, password = null }) {
-  const { encryptKey: raw, proof } = await deriveSecretBytes({ id, key, password });
-  const encryptKey = await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM', length: 256 }, false, [
-    'encrypt',
-    'decrypt',
-  ]);
-  raw.fill(0);
-  return { encryptKey, proof };
+export async function deriveSecrets({ key, password = null }) {
+  const { encryptKey: raw, proof } = await deriveSecretBytes({ key, password });
+  try {
+    const encryptKey = await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM', length: 256 }, false, [
+      'encrypt',
+      'decrypt',
+    ]);
+    return { encryptKey, proof };
+  } catch (error) {
+    proof.fill(0);
+    throw error;
+  } finally {
+    raw.fill(0);
+  }
 }
 
 export async function hashProof(proof) {
@@ -190,23 +218,21 @@ export async function decryptNote(note, encryptKey) {
 
 // Everything needed to create a note: the create request body, and the parts
 // of the link that the browser knows. The key is only in linkParts. The link
-// also needs the expiry time from the server's answer, so the caller finishes
-// it with buildLink and then wipes linkParts.key. If anything here fails, the
-// key is wiped before the error reaches the caller.
+// also needs the note's ID and expiry time from the server's answer, so the
+// caller finishes it with buildLink and then wipes linkParts.key. If anything
+// here fails, the key is wiped before the error reaches the caller.
 export async function sealNote(text, { password = null } = {}) {
-  const id = randomBytes(ID_BYTES);
   const key = randomBytes(KEY_BYTES);
   const hasPassword = password !== null;
   let proof = null;
   try {
-    const secrets = await deriveSecrets({ id, key, password });
+    const secrets = await deriveSecrets({ key, password });
     proof = secrets.proof;
     const body = {
-      id: bytesToBase64url(id),
       note: await encryptNote(text, secrets.encryptKey),
       proofHash: await hashProof(proof),
     };
-    return { body, linkParts: { id, key, hasPassword } };
+    return { body, linkParts: { key, hasPassword } };
   } catch (error) {
     key.fill(0);
     throw error;
@@ -220,7 +246,6 @@ export async function sealNote(text, { password = null } = {}) {
 export async function openRequest(parsed, { password = null } = {}) {
   if (parsed.hasPassword && password === null) throw new Error('this link needs its password');
   const { encryptKey, proof } = await deriveSecrets({
-    id: parsed.id,
     key: parsed.key,
     password: parsed.hasPassword ? password : null,
   });
